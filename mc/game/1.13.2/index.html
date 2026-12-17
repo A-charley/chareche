@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html style="width:100%;height:100%;background-color:black;" lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
+  <meta name="description" content="在浏览器里玩 MC 1.13.2（WASM-GC u1，JSPI）" />
+  <meta name="theme-color" content="#000000" />
+  <title id="pageTitle">charecheMc Eaglercraft 1.13.2</title>
+  <link type="image/png" rel="shortcut icon" href="../../favicon.png" />
+  <script type="text/javascript" src="bootstrap.js"></script>
+  <script type="text/javascript">
+    "use strict";
+    // ================= 应用名称（改这一行即可） =================
+    window.appName = "charecheMc";
+    document.title = window.appName + ' Eaglercraft 1.13.2';
+
+    // ================= JSPI 能力预检 =================
+    // 本客户端为 JSPI（JavaScript Promise Integration）构建。
+    // JSPI 缺失属于硬性不兼容，直接拦截并说明原因；
+    // WebGL 只做提示，交给运行时自己报错（避免误判导致本可运行却被拦下）。
+    function checkJSPI() {
+      var missing = [];
+      if (typeof WebAssembly !== "object") {
+        missing.push("WebAssembly");
+        return missing;
+      }
+      if (typeof WebAssembly.Suspending !== "function") missing.push("WebAssembly.Suspending");
+      if (typeof WebAssembly.promising !== "function") missing.push("WebAssembly.promising");
+      return missing;
+    }
+
+    function probeWebGL() {
+      try {
+        var c = document.createElement("canvas");
+        return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function fatal(title, detail, hints) {
+      var el = document.getElementById("game_frame");
+      el.innerHTML = "";
+      el.style.background = "#fff";
+      el.style.overflow = "auto";
+      var html = '<div style="font-family:system-ui,-apple-system,\'Microsoft Yahei\',sans-serif;max-width:620px;margin:0 auto;padding:56px 24px;line-height:1.8;color:#333">' +
+        '<h1 style="font-size:24px;color:#c0392b;margin:0 0 14px">' + title + '</h1>' +
+        '<p style="color:#666;margin:0 0 18px">' + detail + '</p>' +
+        '<div style="background:#f7f7f7;border-left:4px solid #22a84a;padding:14px 16px;font-size:14px">' +
+        '<strong>解决方法</strong><br>' + hints.map(function (h) { return "· " + h; }).join("<br>") + '</div>' +
+        '<p style="margin-top:24px"><a href="../../" style="display:inline-block;background:#22a84a;color:#fff;padding:10px 20px;text-decoration:none;font-weight:700">返回首页</a></p>' +
+        '</div>';
+      el.innerHTML = html;
+    }
+
+    window.addEventListener("load", function () {
+      var missing = checkJSPI();
+
+      if (missing.length) {
+        fatal(
+          "当前浏览器不支持 JSPI",
+          "本客户端使用 JSPI（JavaScript Promise Integration）构建，需要浏览器支持 WebAssembly 的 JSPI 特性。检测缺失：" + missing.join("、"),
+          [
+            "使用 Chrome 137+ 或 Edge 137+（当前 JSPI 支持最完整的浏览器）",
+            "Chrome 中打开 chrome://flags/#enable-webassembly-jspi 设为 Enabled 后重启",
+            "Firefox / Safari 目前对该特性支持不完整，建议改用 Chrome",
+            "确认不是 IE 或国产套壳浏览器"
+          ]
+        );
+        return;
+      }
+
+      // WebGL 仅提示，不阻断：运行时自身会给出更精确的错误信息
+      if (!probeWebGL()) {
+        console.warn("[charecheMc] 预检未取到 WebGL 上下文，若画面黑屏请开启硬件加速");
+      }
+
+      window.eaglercraftXOpts = {
+        container: "game_frame",
+        assetsURI: "assets.epw",
+        worldsDB: "worlds",
+        crashReports: false,
+        checkShaderGLErrors: false,
+        allowUpdateScreenshot: false,
+        logInvalidCerts: false,
+        enableSignatureBadge: false,
+        html5CursorSupport: true,
+        relays: [
+          { addr: "wss://relay.mcjs.link/",           comment: "公益中继（首选）", primary: true },
+          { addr: "wss://relay.deev.is/",             comment: "lax1dude relay #1", primary: false },
+          { addr: "wss://relay.lax1dude.net/",        comment: "lax1dude relay #2", primary: false },
+          { addr: "wss://relay.shhnowisnottheti.me/", comment: "ayunami relay #1", primary: false }
+        ]
+      };
+
+      // ?server=host:port 直连服务器
+      var q = window.location.search;
+      if (typeof q === "string" && q.charAt(0) === "?" && typeof window.URLSearchParams !== "undefined") {
+        var s = new window.URLSearchParams(q).get("server");
+        if (s) window.eaglercraftXOpts.joinServer = s;
+      }
+
+      main();
+    });
+  </script>
+</head>
+<body style="margin:0px;width:100%;height:100%;overflow:hidden;background-color:black;" id="game_frame"></body>
+</html>

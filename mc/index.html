@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+  charecheMc — 网页版 MC 整合站
+  精简版：卡片由数据渲染，纯静态，无广告无跟踪
+  与 Minecraft / Mojang / Microsoft 无从属关系，仅供学习交流
+-->
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title id="siteTitle">charecheMc - 网页版MC最佳中文版</title>
+  <meta name="description" content="在浏览器里玩 MC，无需下载安装" />
+  <link type="image/png" rel="shortcut icon" href="favicon.png" />
+  <style>
+    @font-face{font-family:'Oxanium';font-weight:200 800;font-display:swap;src:url(Oxanium.woff2) format('woff2')}
+    :root{
+      --bg:rgb(240,240,240);--panel:rgba(255,255,255,.5);--border:rgb(220,220,220);
+      --muted:#6b6b6b;--accent:#22a84a;--dark:#0f6b2d;--chip:rgb(230,230,230);--text:#111;
+      font-family:"Oxanium",system-ui,-apple-system,"Segoe UI","Microsoft Yahei",Arial
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
+    hr{border:0;height:1px;background:var(--border);margin:20px 0}
+    .wrap{max-width:1200px;margin:0 auto;padding:24px}
+
+    .hero{text-align:center;margin:12px 0}
+    .hero h1{color:var(--accent);margin:0;line-height:1.1;font-size:72px}
+    .ribbon{width:84px;height:24px;margin:0 auto;background:var(--accent);color:#fff;
+      display:flex;align-items:center;justify-content:center;font-size:17px;letter-spacing:1px;
+      clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%,8% 50%)}
+    .hero h2{color:var(--accent);margin:8px 0 0;font-size:21px}
+    .hero h3{color:var(--accent);margin:4px 0 0;font-size:18px}
+    .hero p{color:var(--muted);margin-top:10px;font-size:15px;line-height:1.7}
+
+    .pp{text-align:center;margin:12px 0 6px;color:var(--dark);font-size:20px}
+    .ppp{text-align:center;margin:0 0 22px;color:var(--dark);font-size:15px;line-height:1.6}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+    .card{background:var(--panel);border:1px solid var(--border);padding:18px;
+      display:flex;flex-direction:column;justify-content:space-between;min-height:150px}
+    .chip,.chip1,.chip2{display:inline-block;padding:6px 8px;font-size:12px}
+    .chip{background:var(--chip);color:var(--muted)}
+    .chip1{background:cornflowerblue;color:#fff}
+    .chip2{background:darkorchid;color:#fff}
+    .card h3{margin:6px 0;font-size:18px}
+    .ver{font-size:12px;color:var(--muted);margin-bottom:4px;line-height:1.6}
+    .feats{font-size:13px;color:#333;margin:10px 0;line-height:1.6}
+
+    .btn{display:inline-block;background:var(--accent);color:#fff;padding:10px 16px;
+      font-weight:700;border:0;cursor:pointer;text-decoration:none;font-size:14px;
+      font-family:inherit;transition:background .15s}
+    .btn:hover{background:var(--dark)}
+    .btn:disabled{background:gainsboro;color:gray;cursor:not-allowed}
+    .btnb{display:inline-block;background:var(--accent);color:#fff;padding:8px 10px;
+      min-width:110px;font-size:14px;margin:2px;text-align:center;text-decoration:none;
+      font-weight:700;cursor:pointer;border:0;font-family:inherit}
+    .btnb:hover{background:var(--dark)}
+    .siz{font-size:13px;color:var(--muted);margin:0}
+
+    .why{display:flex;gap:20px;flex-wrap:wrap}
+    .why .item{flex:1 1 160px;text-align:center;padding:18px;background:var(--panel);border:1px solid var(--border)}
+    .why h4{margin:6px 0;color:#222}
+    .why p{margin:6px 0;color:var(--muted);font-size:13px;line-height:1.6}
+
+    .doc{margin-top:18px;padding:18px;background:var(--panel);border:1px solid var(--border)}
+    .doc h3{margin:12px 0;font-size:20px;color:#222}
+    .doc p{margin:8px 0;color:var(--muted);line-height:1.8}
+    .doc strong{color:#333}
+
+    footer{margin-top:18px;padding:18px 0;text-align:center;color:var(--muted);line-height:1.8;font-size:12px}
+
+    /* 线路弹窗 */
+    .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;
+      justify-content:center;align-items:center;cursor:pointer;padding:16px}
+    .overlay.show{display:flex}
+    .modal{background:#fff;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25);
+      text-align:center;width:100%;max-width:420px;cursor:default;max-height:90vh;overflow:auto}
+    .modal h3{margin:0 0 6px;color:#333;font-size:20px}
+    .modal .sub{color:#666;font-size:13px;margin-bottom:14px}
+    .modal .warn{color:brown;font-size:12px;text-align:left;line-height:1.7;
+      background:#fff8f5;border-left:3px solid #d9a;padding:8px 10px;margin:0 0 12px}
+    .modal .tip{color:#888;font-size:12px;margin-top:10px}
+
+    @media (max-width:640px){
+      .hero h1{font-size:48px}
+      .wrap{padding:16px}
+      .grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1 id="brand">charecheMc</h1>
+      <div class="ribbon">四周年</div>
+      <h3>MC in JavaScript</h3>
+      <h2>无需下载, 直接在浏览器里玩 MC !</h2>
+      <h3>内置 Lite 模组整合包 · 完整本地托管</h3>
+      <p>免费 | 无广告 | 无需下载 | 全设备支持 | 中文优化<br>
+         多版本 | 材质包 | 光影包 | 模组整合包 | 远程联机<br>
+         <strong>认准 charecheMc</strong></p>
+    </section>
+
+    <hr>
+    <p class="pp">本站在线游戏</p>
+    <p class="ppp">
+      全部版本均已完整下载至本站服务器，可离线运行，不依赖任何外部镜像<br>
+      <strong>WASM-GC 版本，需要较新的 Chrome / Edge 浏览器并开启硬件加速</strong>
+    </p>
+    <main class="grid" id="local-grid"></main>
+
+    <hr>
+    <p class="pp" style="margin-bottom:22px">为什么选择 charecheMc</p>
+    <section class="why">
+      <div class="item"><div style="font-size:28px;color:var(--accent)">🆓</div><h4>免费无广告</h4><p>完全免费，没有弹窗，只为最佳游戏体验</p></div>
+      <div class="item"><div style="font-size:28px;color:var(--accent)">⬇️</div><h4>无需下载</h4><p>不用装 Java 和启动器，浏览器打开就能玩</p></div>
+      <div class="item"><div style="font-size:28px;color:var(--accent)">🌏</div><h4>多个版本</h4><p>从 Alpha 到最新版，随意切换</p></div>
+      <div class="item"><div style="font-size:28px;color:var(--accent)">👥</div><h4>多人联机</h4><p>支持局域网与远程联机，和朋友一起玩</p></div>
+    </section>
+
+    <section class="doc">
+      <h3>简介</h3>
+      <p>
+        想在一台临时电脑上快速体验 MC？打开 charecheMc 就能玩，不用下载 Java、启动器或客户端。<br>
+        <strong>Eaglercraft 是什么：</strong>基于 MC Java 版，用 TeaVM 把 Java 字节码编译为 WebAssembly，
+        配合 OpenGL 模拟器在浏览器中运行，是完成度最高的网页版 MC 开源项目之一。<br>
+        <strong>关于 WASM 版：</strong>性能更好（帧数更高、延迟更低），需要较新的浏览器与可用的 GPU 硬件加速。
+      </p>
+    </section>
+
+    <section class="doc">
+      <h3>常见问题</h3>
+      <p><strong>Q：黑屏 / 打不开？</strong><br>
+        本客户端需要 WebGL 与 WebAssembly-GC 支持。请使用最新版 Chrome 或 Edge，
+        在设置中开启「使用硬件加速」，并更新显卡驱动。远程桌面或虚拟机通常无 GPU，请改用本机浏览器。</p>
+      <p><strong>Q：存档会丢失吗？</strong><br>
+        存档保存在浏览器 IndexedDB 中，可能因浏览器清理缓存而删除。重要存档请定期导出备份。</p>
+      <p><strong>Q：怎么联机？</strong><br>
+        默认已配置公益中继服务器。也可以在网址后加 <code>?server=主机:端口</code> 直接进服。</p>
+      <p><strong>Q：手机能玩吗？</strong><br>
+        本客户端为键鼠设计，移动端体验有限，建议使用电脑。</p>
+    </section>
+
+    <section class="doc">
+      <h3>隐私与版权</h3>
+      <p>本站为纯静态站点，不收集任何用户信息，不含第三方统计脚本。<br>
+        游戏资源来源于开源项目 Eaglercraft，本站仅做镜像托管，所有内容仅供学习参考。
+        使用本站即表示您已购买正版 Minecraft 并同意 Minecraft EULA。</p>
+    </section>
+
+    <footer>
+      Copyright © charecheMc<br>
+      本站与 Minecraft、Mojang、Microsoft 无从属关系。<br>
+      Not affiliated with Minecraft, Mojang, or Microsoft.
+    </footer>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h3 id="mTitle">请选择访问线路</h3>
+      <div class="sub">当前版本：<span id="mVer"></span></div>
+      <p class="warn" id="mWarn"></p>
+      <div id="mLinks"></div>
+      <p class="tip">（点击空白处关闭）</p>
+    </div>
+  </div>
+
+  <script>
+  "use strict";
+  var APP_NAME = "charecheMc";
+
+  /* 本站托管的游戏（全部完整下载，不依赖外站） */
+  var LOCAL_GAMES = [
+    { name: 'Eaglercraft 1.6.4 Forge<br><span style="font-size:16px">"Lite" Modpack</span>',
+      wasm: true, chips: [["chip1", "推荐"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.6.4 Forge", build: "WASM-GC · u53", author: "lax1dude",
+      feats: ["简体中文", "内置轻量版模组整合包", "远程联机"],
+      size: "26.4MB", path: "game/lite/" },
+
+    { name: "EaglercraftX 1.8.8", wasm: true, chips: [["chip1", "推荐"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.8.8", build: "u53 ultimate (WASM-GC)", author: "lax1dude",
+      feats: ["简体中文", "触摸屏操作", "远程联机"],
+      size: "9.7MB", path: "game/1.8.8/" },
+
+    { name: "Eaglercraft 1.12.2", wasm: true, chips: [["chip1", "推荐"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.12.2", build: "u3 (WASM-GC)", author: "PeytonPlayz585",
+      feats: ["简体中文", "远程联机"],
+      size: "16.3MB", path: "game/1.12.2/" },
+
+    { name: "Eaglercraft 1.16.5", wasm: true, chips: [["chip", "测试版"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.16.5", build: "u3 (WASM-GC)", author: "AcornDev",
+      feats: ["简体中文", "远程联机"],
+      size: "约35MB", path: "game/1.16.5/" },
+
+    { name: "Eaglercraft 1.21.11", wasm: true, chips: [["chip", "测试版"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.21.11", build: "u1 beta (WASM-GC)", author: "Syntaxsavy",
+      feats: ["简体中文", "远程联机"],
+      size: "约40MB", path: "game/1.21.11/" },
+
+    { name: "Eaglercraft 1.13.2", wasm: true, chips: [["chip", "测试版"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 1.13.2", build: "u1 (WASM-GC)", author: "arlen",
+      feats: ["简体中文", "远程联机"],
+      size: "约40MB", path: "game/1.13.2/" },
+
+    { name: "Eaglercraft 26.3", wasm: true, chips: [["chip1", "推荐"], ["chip", "本站托管"]],
+      orig: "MC Java Edition 26.3", build: "u1 (WASM-GC)", author: "hatrix",
+      feats: ["简体中文", "触摸屏操作", "远程联机"],
+      size: "约75MB", path: "game/26.3/" }
+  ];
+
+  /* 未托管的版本（当前无，保留结构便于后续扩展） */
+  var EXTERNAL = [];
+
+  var MIRRORS = [
+    ["镜像站 11", "https://1.mcjslink.144449.xyz/"],
+    ["镜像站 12", "https://2.mcjslink.144449.xyz/"],
+    ["镜像站 13", "https://3.mcjslink.144449.xyz/"],
+    ["镜像站 1", "https://playmcjscc.pages.dev/"],
+    ["镜像站 2", "https://play.mcjs.144449.xyz/"]
+  ];
+
+  function buildCard(item) {
+    var el = document.createElement("div");
+    el.className = "card";
+    var chips = item.chips.map(function (c) { return '<span class="' + c[0] + '">' + c[1] + "</span>"; }).join(" ");
+    var feats = item.feats.map(function (f) { return "✅ " + f; }).join("<br>");
+    el.innerHTML =
+      "<div>" + chips +
+      "<h3>" + item.name + (item.wasm ? ' <span style="font-size:12px">WASM</span>' : "") + "</h3>" +
+      '<div class="ver">原始版本: ' + item.orig + "<br>构建版本: " + item.build + "</div>" +
+      '<div class="ver">原作者: ' + item.author + "</div>" +
+      (feats ? '<div class="feats">' + feats + "</div>" : "") +
+      "</div>" +
+      '<div style="display:flex;gap:10px;align-items:center">' +
+      '<button class="btn">开始游戏</button><p class="siz">' + item.size + "</p></div>";
+
+    el.querySelector(".btn").onclick = function () {
+      if (item.path) { window.location.href = item.path; }
+      else { openModal(item); }
+    };
+    return el;
+  }
+
+  var localGrid = document.getElementById("local-grid");
+  LOCAL_GAMES.forEach(function (it) { localGrid.appendChild(buildCard(it)); });
+
+  var outGrid = document.getElementById("out-grid");
+  if (outGrid) EXTERNAL.forEach(function (it) { outGrid.appendChild(buildCard(it)); });
+
+  /* 线路弹窗 */
+  var overlay = document.getElementById("overlay");
+  var mVer = document.getElementById("mVer");
+  var mLinks = document.getElementById("mLinks");
+  var mWarn = document.getElementById("mWarn");
+
+  function openModal(item) {
+    mVer.textContent = item.path || item.name.replace(/<[^>]*>/g, "");
+    mWarn.textContent = "该版本由第三方镜像提供，本站不做托管，可用性无法保证。";
+    mLinks.innerHTML = "";
+    MIRRORS.forEach(function (m) {
+      var a = document.createElement("a");
+      a.className = "btnb";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = m[0];
+      a.href = item.type === 1 ? m[1] + item.path : item.url;
+      mLinks.appendChild(a);
+    });
+    overlay.classList.add("show");
+  }
+  overlay.onclick = function (e) { if (e.target === overlay) overlay.classList.remove("show"); };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") overlay.classList.remove("show"); });
+
+  document.getElementById("brand").textContent = APP_NAME;
+  document.getElementById("siteTitle").textContent = APP_NAME + " - 网页版MC最佳中文版";
+  </script>
+</body>
+</html>
