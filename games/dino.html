@@ -7,71 +7,97 @@
 <style>
 :root{--bg:#06070a;--gold:#c9a96a;--muted:#8b919c;--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{min-height:100vh;background:radial-gradient(80vw 60vw at 50% -10%,rgba(201,169,106,.10),transparent 60%),var(--bg);color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:34px 16px 40px}
+body{min-height:100vh;background:radial-gradient(80vw 60vw at 50% -10%,rgba(201,169,106,.10),transparent 60%),var(--bg);color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:30px 16px 40px}
 .back{align-self:flex-start;color:var(--muted);font-size:12px;letter-spacing:.18em;border-bottom:1px solid transparent;padding-bottom:4px;transition:.3s}
 .back:hover{color:var(--gold);border-color:var(--gold)}
-header{text-align:center;margin:26px 0 22px}
+header{text-align:center;margin:22px 0 18px}
 header .tag{font-size:10px;letter-spacing:.5em;color:var(--gold)}
 header h1{font-size:clamp(34px,6vw,58px);font-weight:200;letter-spacing:.14em;margin:12px 0 8px;padding-left:.14em}
 header p{font-size:12px;color:#6f7681;letter-spacing:.2em}
 .wrap{width:min(940px,100%);border:1px solid var(--line);background:rgba(255,255,255,.025);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 canvas{width:100%;height:auto;display:block;cursor:pointer;touch-action:manipulation}
-.info{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);font-size:11px;color:#7c838e;letter-spacing:.12em}
+.info{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);font-size:11px;color:#7c838e;letter-spacing:.12em}
 .info b{color:var(--gold);font-weight:500}
+.modebtn{font:inherit;font-size:11px;letter-spacing:.16em;color:#f3e9d2;background:rgba(201,169,106,.08);border:1px solid rgba(201,169,106,.5);padding:7px 12px;cursor:pointer;transition:.3s}
+.modebtn:hover{background:var(--gold);color:#0a0c0f}
 .tip{margin-top:20px;font-size:12px;color:#676e79;letter-spacing:.16em;text-align:center;line-height:2}
 kbd{border:1px solid rgba(255,255,255,.2);padding:3px 8px;font-size:11px;color:#c3c9d1;background:rgba(255,255,255,.04)}
 </style>
 </head>
 <body>
 <a class="back" href="index.html">← 返回游戏大世界</a>
-<header><div class="tag">CHARECHE · GAME 01</div><h1>小恐龙</h1><p>DINO RUNNER · 空格跳跃，挑战最高分</p></header>
+<header><div class="tag">CHARECHE · GAME 01</div><h1>小恐龙</h1><p>DINO RUNNER · 人机竞速，挑战电脑反应</p></header>
 <div class="wrap"><canvas id="cv" width="900" height="220" aria-label="小恐龙跑酷游戏"></canvas>
-  <div class="info"><span>SCORE <b id="sc">0</b></span><span>BEST <b id="bs">0</b></span><span>SPEED <b id="sp">1.0x</b></span><span>状态 <b id="stt">准备开始</b></span></div>
+  <div class="info"><span>YOU <b id="sc">0</b></span><span>CPU <b id="cpu">0</b></span><span>BEST <b id="bs">0</b></span><span>SPEED <b id="sp">1.0x</b></span><span>状态 <b id="stt">准备开始</b></span><button class="modebtn" id="md">切换：单人无尽</button></div>
 </div>
-<p class="tip">按 <kbd>空格</kbd> / <kbd>↑</kbd> 或点击画面跳跃 · 撞到仙人掌后按空格重新开始</p>
+<p class="tip">按 <kbd>空格</kbd> / <kbd>↑</kbd> 或点击画面跳跃 · 竞速模式中谁先撞上仙人掌谁就输</p>
 <script>
 (function(){
   var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
-  var W=900,H=220,G=172;
-  var sc=document.getElementById('sc'),bs=document.getElementById('bs'),sp=document.getElementById('sp'),stt=document.getElementById('stt');
-  var state='ready',score=0,best=+(localStorage.getItem('ch_dino_best')||0),speed=6,tick=0,spawn=60,dino,obs=[],clouds=[];
+  var W=900,H=220,G=172,G2=104,AIH=26;
+  var sc=document.getElementById('sc'),cpu=document.getElementById('cpu'),bs=document.getElementById('bs'),sp=document.getElementById('sp'),stt=document.getElementById('stt');
+  var state='ready',score=0,best=+(localStorage.getItem('ch_dino_best')||0),speed=6,tick=0,spawn=60,dino,ai,obs=[],clouds=[],result='',mode='race';
   function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
-  function reset(){dino={x:74,y:G-44,w:48,h:44,vy:0,ground:true};obs=[];clouds=[{x:260,y:40,s:.8},{x:640,y:62,s:1.1}];score=0;speed=6;tick=0;spawn=70;}
-  function drawDino(f){
-    var x=dino.x,y=dino.y,c='#e8edf2';
-    R(x,y+20,13,5,c);R(x+4,y+25,9,4,c);
-    R(x+10,y+10,22,24,c);
-    R(x+26,y+2,9,16,c);
-    R(x+33,y,15,13,c);
-    R(x+44,y+9,8,5,c);
-    R(x+41,y+3,3,3,'#0b0d10');
-    R(x+29,y+18,10,4,c);R(x+35,y+22,5,3,c);
-    if(dino.ground){if(f){R(x+14,y+34,6,10,c);R(x+26,y+34,6,7,c);}else{R(x+14,y+34,6,7,c);R(x+26,y+34,6,10,c);}}
-    else{R(x+14,y+32,6,12,c);R(x+26,y+30,6,9,c);}
+  function reset(){
+    dino={x:74,y:G-44,w:48,h:44,vy:0,ground:true};
+    ai={x:74,y:G2-AIH,w:29,h:AIH,vy:0,ground:true,score:0,alive:true};
+    obs=[];clouds=[{x:260,y:40,s:.8},{x:640,y:62,s:1.1}];
+    score=0;speed=6;tick=0;spawn=70;result='';
   }
-  function drawCactus(o){
-    var x=o.x,y=G-o.h,c='#c9a96a',d='#a58648';
-    R(x,y,o.w,o.h,c);
-    R(x-7,y+12,7,4,c);R(x-7,y+12,4,15,d);
-    R(x+o.w,y+8,7,4,c);R(x+o.w+3,y+8,4,13,d);
+  function drawDino(x,y,s,frame,color){
+    var c=color||'#e8edf2';
+    R(x,y+20*s,13*s,5*s,c);R(x+4*s,y+25*s,9*s,4*s,c);
+    R(x+10*s,y+10*s,22*s,24*s,c);
+    R(x+26*s,y+2*s,9*s,16*s,c);
+    R(x+33*s,y,15*s,13*s,c);
+    R(x+44*s,y+9*s,8*s,5*s,c);
+    R(x+41*s,y+3*s,3*s,3*s,'#0b0d10');
+    R(x+29*s,y+18*s,10*s,4*s,c);R(x+35*s,y+22*s,5*s,3*s,c);
+    if(frame){R(x+14*s,y+34*s,6*s,10*s,c);R(x+26*s,y+34*s,6*s,7*s,c);}
+    else{R(x+14*s,y+34*s,6*s,7*s,c);R(x+26*s,y+34*s,6*s,10*s,c);}
+  }
+  function drawCactus(o,x,y,s){
+    var c='#c9a96a',d='#a58648';
+    R(x,y,o.w*s,o.h*s,c);
+    R(x-7*s,y+12*s,7*s,4*s,c);R(x-7*s,y+12*s,4*s,15*s,d);
+    R(x+o.w*s,y+8*s,7*s,4*s,c);R(x+o.w*s+3*s,y+8*s,4*s,13*s,d);
+  }
+  function track(gy,alpha){
+    ctx.strokeStyle='rgba(201,169,106,'+alpha+')';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(0,gy+.5);ctx.lineTo(W,gy+.5);ctx.stroke();
+    for(var i=0;i<W;i+=40)R(i,gy+8,16,2,'rgba(201,169,106,.18)');
   }
   function draw(){
     var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c1016');g.addColorStop(1,'#080a0e');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
     clouds.forEach(function(c){R(c.x,c.y,44*c.s,8*c.s,'rgba(255,255,255,.055)');R(c.x+13*c.s,c.y-7*c.s,25*c.s,8*c.s,'rgba(255,255,255,.055)');});
-    ctx.strokeStyle='rgba(201,169,106,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,G+.5);ctx.lineTo(W,G+.5);ctx.stroke();
-    for(var i=0;i<W;i+=40)R(i,G+8,16,2,'rgba(201,169,106,.2)');
-    obs.forEach(drawCactus);drawDino(Math.floor(tick/7)%2);
+    ctx.fillStyle='rgba(139,145,156,.5)';ctx.font='600 10px system-ui,sans-serif';ctx.textAlign='left';
+    if(mode==='race'){track(G2,.24);ctx.fillText('CPU',12,G2-38);}
+    track(G,.45);ctx.fillText('YOU',12,G-52);
+    if(mode==='race'){
+      obs.forEach(function(o){drawCactus(o,o.x,G2-o.h*.6,.6);});
+      drawDino(ai.x,ai.y,.6,Math.floor(tick/8)%2,ai.alive?'#c9a96a':'#555b65');
+    }
+    obs.forEach(function(o){drawCactus(o,o.x,G-o.h,1);});
+    drawDino(dino.x,dino.y,1,Math.floor(tick/7)%2);
     ctx.fillStyle='#8b919c';ctx.font='600 13px system-ui,sans-serif';ctx.textAlign='left';
-    ctx.fillText('SCORE '+Math.floor(score),W-148,28);ctx.fillText('BEST '+Math.floor(best),W-148,48);
+    ctx.fillText('YOU '+Math.floor(score),W-160,28);
+    if(mode==='race')ctx.fillText('CPU '+Math.floor(ai.score),W-160,48);
+    ctx.fillText('BEST '+Math.floor(best),W-160,mode==='race'?68:48);
     if(state!=='playing'){
-      ctx.fillStyle='rgba(4,5,8,.76)';ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='rgba(4,5,8,.78)';ctx.fillRect(0,0,W,H);
       ctx.textAlign='center';ctx.fillStyle='#f4f5f7';ctx.font='300 26px system-ui,sans-serif';
-      ctx.fillText(state==='ready'?'按空格 / 点击开始':'游戏结束 · 按空格重新开始',W/2,H/2-6);
+      ctx.fillText(state==='ready'?(mode==='race'?'按空格 / 点击开始 · 人机竞速':'按空格 / 点击开始 · 无尽模式'):(result||'游戏结束'),W/2,H/2-6);
       ctx.fillStyle='#c9a96a';ctx.font='14px system-ui,sans-serif';
-      ctx.fillText('SCORE '+Math.floor(score)+'   ·   BEST '+Math.floor(best),W/2,H/2+28);
+      ctx.fillText('YOU '+Math.floor(score)+(mode==='race'?'   ·   CPU '+Math.floor(ai.score):'')+'   ·   BEST '+Math.floor(best),W/2,H/2+28);
       ctx.textAlign='left';
     }
+  }
+  function finish(win){
+    if(state!=='playing')return;
+    state='over';
+    result=mode==='race'?(win?'你赢了！电脑撞上了仙人掌':'你输了 · 电脑跑得更远'):'游戏结束';
+    if(score>best){best=score;localStorage.setItem('ch_dino_best',best);}
   }
   function loop(){
     requestAnimationFrame(loop);
@@ -79,24 +105,45 @@ kbd{border:1px solid rgba(255,255,255,.2);padding:3px 8px;font-size:11px;color:#
       tick++;
       if(!dino.ground){dino.vy+=.65;dino.y+=dino.vy;if(dino.y>=G-44){dino.y=G-44;dino.vy=0;dino.ground=true;}}
       score+=speed*.018;speed=Math.min(14,6+Math.floor(score/120)*.5);
-      if(--spawn<=0){obs.push({x:W+12,w:12,h:Math.random()<.45?46:32});spawn=48+Math.random()*66-(speed-6)*3;}
+      if(--spawn<=0){obs.push({x:W+12,w:12,h:Math.random()<.45?46:32,flag:false});spawn=48+Math.random()*66-(speed-6)*3;}
       obs.forEach(function(o){o.x-=speed});obs=obs.filter(function(o){return o.x>-30});
       clouds.forEach(function(c){c.x-=.25*speed;if(c.x<-90)c.x=W+Math.random()*200;});
-      for(var i=0;i<obs.length;i++){var o=obs[i];
-        if(dino.x+5<o.x+o.w&&dino.x+dino.w-6>o.x&&dino.y+dino.h>G-o.h+4){
-          state='over';if(score>best){best=score;localStorage.setItem('ch_dino_best',best);}break;
+      if(mode==='race'&&ai.alive){
+        for(var k=0;k<obs.length;k++){
+          var o=obs[k];
+          if(!o.flag&&o.x>ai.x&&o.x-ai.x<108){
+            o.flag=true;
+            if(Math.random()<.87){ai.vy=-9.5;ai.ground=false;}
+          }
+        }
+        if(!ai.ground){ai.vy+=.58;ai.y+=ai.vy;if(ai.y>=G2-AIH){ai.y=G2-AIH;ai.vy=0;ai.ground=true;}}
+        ai.score+=speed*.018;
+        for(var k2=0;k2<obs.length;k2++){
+          var q=obs[k2];
+          if(ai.x+3<q.x+q.w*.6&&ai.x+ai.w-3>q.x&&ai.y+ai.h>G2-q.h*.6+3){ai.alive=false;break;}
         }
       }
-      sc.textContent=Math.floor(score);sp.textContent=(speed/6).toFixed(1)+'x';
+      for(var i=0;i<obs.length;i++){
+        var ob=obs[i];
+        if(dino.x+5<ob.x+ob.w&&dino.x+dino.w-6>ob.x&&dino.y+dino.h>G-ob.h+4){finish(false);break;}
+      }
+      if(state==='playing'&&mode==='race'&&!ai.alive)finish(true);
+      sc.textContent=Math.floor(score);cpu.textContent=mode==='race'?Math.floor(ai.score):'—';
+      sp.textContent=(speed/6).toFixed(1)+'x';
     }
     bs.textContent=Math.floor(best);
-    stt.textContent=state==='playing'?'奔跑中':(state==='ready'?'准备开始':'已结束');
+    stt.textContent=state==='playing'?'奔跑中':(state==='ready'?'准备开始':(result||'已结束'));
     draw();
   }
   function act(){
     if(state!=='playing'){if(state==='over')reset();state='playing';}
     else if(dino.ground){dino.vy=-12;dino.ground=false;}
   }
+  document.getElementById('md').addEventListener('click',function(){
+    mode=mode==='race'?'solo':'race';
+    this.textContent=mode==='race'?'切换：单人无尽':'切换：人机竞速';
+    reset();state='ready';
+  });
   document.addEventListener('keydown',function(e){if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();act();}});
   cv.addEventListener('mousedown',act);cv.addEventListener('touchstart',function(e){e.preventDefault();act();},{passive:false});
   reset();loop();

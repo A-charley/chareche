@@ -42,15 +42,16 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
 <header><div class="tag">CHARECHE · GAME 03</div><h1>国际象棋</h1><p>CHESS · 白方先行 · 点击棋子再点击目标格</p></header>
 <div class="stage">
   <div id="board" aria-label="国际象棋棋盘"></div>
-  <div class="bar"><div class="status" id="status"></div><div class="btns"><button id="undo">悔棋</button><button id="reset">重新开始</button></div></div>
+  <div class="bar"><div class="status" id="status"></div><div class="btns"><button id="mode" class="on">人机对战</button><button id="undo">悔棋</button><button id="reset">重新开始</button></div></div>
   <div class="captured" id="captured"></div>
 </div>
-<p class="tip">完整规则：将军 / 将死 / 逼和 / 王车易位 / 过路兵 / 兵升变</p>
+<p class="tip">你执白先走，电脑执黑 · 完整规则：将军 / 将死 / 逼和 / 王车易位 / 过路兵 / 兵升变</p>
 <script>
 (function(){
   var boardEl=document.getElementById('board'),statusEl=document.getElementById('status'),capEl=document.getElementById('captured');
   var SYM={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
-  var board,turn,castling,ep,hist,sel,legalCache,over,captured,cells=[];
+  var board,turn,castling,ep,hist,sel,legalCache,over,captured,cells=[],mode='ai',thinking=false;
+  var VAL={p:100,n:320,b:330,r:500,q:900,k:20000};
   function other(s){return s==='w'?'b':'w';}
   function isW(p){return p===p.toUpperCase();}
   function inb(r,c){return r>=0&&r<8&&c>=0&&c<8;}
@@ -66,9 +67,9 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
       ['P','P','P','P','P','P','P','P'],
       ['R','N','B','Q','K','B','N','R']
     ];
-    turn='w';castling={wK:true,wQ:true,bK:true,bQ:true};ep=null;hist=[];sel=null;over=false;
+    turn='w';castling={wK:true,wQ:true,bK:true,bQ:true};ep=null;hist=[];sel=null;over=false;thinking=false;
     captured={w:[],b:[]};
-    update();render();
+    update();render();aiTurn();
   }
   function attackedB(b,r,c,by){
     var w=by==='w',p,tr,tc,k,i;
@@ -163,6 +164,55 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
     });
     return res;
   }
+  function evaluate(b){
+    var s=0,r,c,p,low,v,cent;
+    for(r=0;r<8;r++)for(c=0;c<8;c++){
+      p=b[r][c];if(!p)continue;low=p.toLowerCase();v=VAL[low];
+      cent=(3.5-Math.abs(r-3.5))+(3.5-Math.abs(c-3.5));
+      if(low==='p')v+=cent*2+(p==='P'?(6-r):(r-1))*7;
+      else if(low==='n'||low==='b')v+=cent*4;
+      else if(low==='r')v+=cent;
+      s+=isW(p)?v:-v;
+    }
+    return s;
+  }
+  function legalOn(b,side){
+    var saved=board;board=b;
+    var res=legal(side);
+    board=saved;return res;
+  }
+  function minimax(b,depth,alpha,beta,side,rootSide){
+    if(depth<=0){var e=evaluate(b);return rootSide==='b'?-e:e;}
+    var ms=legalOn(b,side);
+    if(!ms.length)return inCheckB(b,side)?(side===rootSide?-100000:100000):0;
+    var best=side===rootSide?-1000000:1000000,i,m,nb,sc;
+    for(i=0;i<ms.length;i++){
+      m=ms[i];nb=clone(b);applyOn(nb,m);
+      sc=minimax(nb,depth-1,alpha,beta,other(side),rootSide);
+      if(side===rootSide){if(sc>best)best=sc;if(best>alpha)alpha=best;}
+      else{if(sc<best)best=sc;if(best<beta)beta=best;}
+      if(beta<=alpha)break;
+    }
+    return best;
+  }
+  function aiChoose(){
+    var ms=legal('b'),i,m,b,s,ranked=[];
+    if(!ms.length)return null;
+    for(i=0;i<ms.length;i++){m=ms[i];b=clone(board);applyOn(b,m);ranked.push({m:m,s:evaluate(b)});}
+    ranked.sort(function(a,b){return a.s-b.s;});
+    var pool=ranked.slice(0,12),best=null,bv=Infinity;
+    for(i=0;i<pool.length;i++){
+      m=pool[i].m;b=clone(board);applyOn(b,m);
+      s=minimax(b,2,-Infinity,Infinity,'w','b');
+      if(s<bv){bv=s;best=m;}
+    }
+    return best||pool[0].m;
+  }
+  function aiTurn(){
+    if(over||thinking||mode!=='ai'||turn!=='b')return;
+    thinking=true;statusEl.innerHTML='电脑思考中…';
+    setTimeout(function(){var m=aiChoose();thinking=false;if(m&&!over)doMove(m);},280);
+  }
   function update(){
     legalCache=legal(turn);over=false;
     var chk=inCheckB(board,turn);
@@ -197,10 +247,10 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
     });
     ep=m.sp==='double'?{r:(m.fr+m.tr)/2,c:m.fc}:null;
     turn=other(turn);sel=null;
-    update();render();
+    update();render();aiTurn();
   }
   function clickCell(r,c){
-    if(over)return;
+    if(over||thinking)return;
     if(sel){
       for(var i=0;i<legalCache.length;i++){
         var m=legalCache[i];
@@ -222,10 +272,18 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
       boardEl.appendChild(d);cells.push(d);
     }
   }
+  document.getElementById('mode').addEventListener('click',function(){
+    mode=mode==='ai'?'pvp':'ai';
+    this.textContent=mode==='ai'?'人机对战':'双人对弈';
+    this.classList.toggle('on',mode==='ai');init();
+  });
   document.getElementById('undo').addEventListener('click',function(){
-    var h=hist.pop();if(!h)return;
-    board=h.b;castling=h.ca;ep=h.ep;turn=h.turn;captured[turn]=h.captured;sel=null;
-    update();render();
+    if(thinking)return;
+    var steps=(mode==='ai'&&turn==='w'&&hist.length>=2)?2:1,h;
+    while(steps-->0&&hist.length){
+      h=hist.pop();board=h.b;castling=h.ca;ep=h.ep;turn=h.turn;captured[turn]=h.captured;
+    }
+    sel=null;thinking=false;update();render();
   });
   document.getElementById('reset').addEventListener('click',init);
   build();init();
