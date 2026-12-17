@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>五子棋 · chareche 游戏大世界</title>
+<style>
+:root{--bg:#06070a;--gold:#c9a96a;--muted:#8b919c;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(80vw 60vw at 50% -10%,rgba(201,169,106,.10),transparent 60%),var(--bg);color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:30px 16px 40px}
+.back{align-self:flex-start;color:var(--muted);font-size:12px;letter-spacing:.18em;border-bottom:1px solid transparent;padding-bottom:4px;transition:.3s}
+.back:hover{color:var(--gold);border-color:var(--gold)}
+header{text-align:center;margin:22px 0 18px}
+header .tag{font-size:10px;letter-spacing:.5em;color:var(--gold)}
+header h1{font-size:clamp(34px,6vw,58px);font-weight:200;letter-spacing:.14em;margin:12px 0 8px;padding-left:.14em}
+header p{font-size:12px;color:#6f7681;letter-spacing:.2em}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.boardbox{width:min(600px,100%);border:1px solid var(--line);background:#10141a;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+canvas{width:100%;height:auto;display:block;cursor:crosshair}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:min(600px,100%);padding:4px 2px}
+.status{font-size:13px;letter-spacing:.16em;color:#c9cfd7}
+.status b{color:var(--gold);font-weight:500}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:11px;letter-spacing:.16em;color:#b9c0c9;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.16);padding:9px 14px;cursor:pointer;transition:.3s}
+button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
+button.on{color:var(--gold);border-color:rgba(201,169,106,.5)}
+.tip{margin-top:20px;font-size:12px;color:#676e79;letter-spacing:.16em;text-align:center;line-height:2}
+</style>
+</head>
+<body>
+<a class="back" href="index.html">← 返回游戏大世界</a>
+<header><div class="tag">CHARECHE · GAME 02</div><h1>五子棋</h1><p>FIVE IN A ROW · 横竖斜连成五子即胜</p></header>
+<div class="stage">
+  <div class="boardbox"><canvas id="cv" width="600" height="600" aria-label="五子棋棋盘"></canvas></div>
+  <div class="bar"><div class="status" id="status">黑棋先行 · 你的回合</div>
+    <div class="btns"><button id="mode" class="on">人机对战</button><button id="undo">悔棋</button><button id="reset">重新开始</button></div>
+  </div>
+</div>
+<p class="tip">点击交叉点落子 · 黑棋先手 · 人机模式下你执黑棋</p>
+<script>
+(function(){
+  var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+  var statusEl=document.getElementById('status'),N=15,CELL=40,PAD=20,SZ=600;
+  var board,hist,turn,winner,last,mode='ai';
+  function init(){board=[];for(var y=0;y<N;y++){board.push(new Array(N).fill(0));}hist=[];turn=1;winner=0;last=null;draw();ui();}
+  function inb(x,y){return x>=0&&x<N&&y>=0&&y<N;}
+  function checkWin(x,y,p){
+    var dirs=[[1,0],[0,1],[1,1],[1,-1]];
+    for(var d=0;d<4;d++){
+      var dx=dirs[d][0],dy=dirs[d][1],cnt=1,k,nx,ny;
+      for(k=1;k<5;k++){nx=x+dx*k;ny=y+dy*k;if(!inb(nx,ny)||board[ny][nx]!==p)break;cnt++;}
+      for(k=1;k<5;k++){nx=x-dx*k;ny=y-dy*k;if(!inb(nx,ny)||board[ny][nx]!==p)break;cnt++;}
+      if(cnt>=5)return true;
+    }
+    return false;
+  }
+  function scoreAt(b,x,y,p){
+    var dirs=[[1,0],[0,1],[1,1],[1,-1]],total=0;
+    for(var d=0;d<4;d++){
+      var dx=dirs[d][0],dy=dirs[d][1],cnt=1,open=0,k,nx,ny;
+      for(k=1;k<5;k++){nx=x+dx*k;ny=y+dy*k;if(!inb(nx,ny))break;if(b[ny][nx]===p)cnt++;else{if(b[ny][nx]===0)open++;break;}}
+      for(k=1;k<5;k++){nx=x-dx*k;ny=y-dy*k;if(!inb(nx,ny))break;if(b[ny][nx]===p)cnt++;else{if(b[ny][nx]===0)open++;break;}}
+      total+=(cnt>=5?1000000:Math.pow(10,cnt-1)*(open?2:1));
+    }
+    return total;
+  }
+  function aiMove(){
+    var best=null,bv=-1;
+    for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+      if(board[y][x])continue;
+      var near=false;
+      for(var dy=-2;dy<=2&&!near;dy++)for(var dx=-2;dx<=2;dx++){
+        var nx=x+dx,ny=y+dy;if(inb(nx,ny)&&board[ny][nx]){near=true;break;}
+      }
+      if(!near&&hist.length)continue;
+      board[y][x]=2;var a=scoreAt(board,x,y,2);board[y][x]=0;
+      board[y][x]=1;var b=scoreAt(board,x,y,1);board[y][x]=0;
+      var v=a*1.06+b;
+      if(v>bv){bv=v;best={x:x,y:y};}
+    }
+    return best;
+  }
+  function place(x,y,p){
+    if(winner||board[y][x])return;
+    board[y][x]=p;hist.push({x:x,y:y,p:p});last={x:x,y:y};
+    if(checkWin(x,y,p))winner=p;
+    else turn=p===1?2:1;
+    draw();ui();
+    if(!winner&&mode==='ai'&&turn===2){
+      statusEl.innerHTML='白棋思考中…';
+      setTimeout(function(){var m=aiMove();if(m){place(m.x,m.y,2);}},240);
+    }
+  }
+  function ui(){
+    var name=function(p){return p===1?'黑棋':'白棋';};
+    if(winner)statusEl.innerHTML='<b>'+name(winner)+'</b> 获胜 · 五子连珠';
+    else statusEl.innerHTML='<b>'+name(turn)+'</b> 落子 · '+(mode==='ai'?(turn===1?'你的回合':'电脑回合'):'双人对弈');
+  }
+  function stone(x,y,p){
+    var cx=PAD+x*CELL,cy=PAD+y*CELL,r=CELL*.43;
+    var g=ctx.createRadialGradient(cx-r*.35,cy-r*.4,r*.1,cx,cy,r);
+    if(p===1){g.addColorStop(0,'#6b7280');g.addColorStop(.55,'#252a31');g.addColorStop(1,'#0c0e12');}
+    else{g.addColorStop(0,'#ffffff');g.addColorStop(.6,'#d9dde2');g.addColorStop(1,'#8d949d');}
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle=p===1?'rgba(255,255,255,.14)':'rgba(0,0,0,.3)';ctx.lineWidth=1;ctx.stroke();
+    if(last&&last.x===x&&last.y===y){
+      ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fillStyle=p===1?'#c9a96a':'#1a1d22';ctx.fill();
+    }
+  }
+  function draw(){
+    ctx.fillStyle='#141920';ctx.fillRect(0,0,SZ,SZ);
+    ctx.strokeStyle='rgba(201,169,106,.30)';ctx.lineWidth=1;
+    ctx.beginPath();
+    for(var i=0;i<N;i++){
+      var v=PAD+i*CELL+.5;
+      ctx.moveTo(PAD,v);ctx.lineTo(PAD+(N-1)*CELL,v);
+      ctx.moveTo(v,PAD);ctx.lineTo(v,PAD+(N-1)*CELL);
+    }
+    ctx.stroke();
+    ctx.strokeStyle='rgba(201,169,106,.55)';ctx.lineWidth=1.5;ctx.strokeRect(PAD-.5,PAD-.5,(N-1)*CELL+1,(N-1)*CELL+1);
+    [3,7,11].forEach(function(a){[3,7,11].forEach(function(b){
+      ctx.beginPath();ctx.arc(PAD+a*CELL,PAD+b*CELL,3,0,Math.PI*2);ctx.fillStyle='rgba(201,169,106,.6)';ctx.fill();
+    });});
+    for(var y=0;y<N;y++)for(var x=0;x<N;x++)if(board[y][x])stone(x,y,board[y][x]);
+  }
+  cv.addEventListener('click',function(e){
+    if(winner)return;
+    var r=cv.getBoundingClientRect();
+    var mx=(e.clientX-r.left)*(SZ/r.width),my=(e.clientY-r.top)*(SZ/r.height);
+    var x=Math.round((mx-PAD)/CELL),y=Math.round((my-PAD)/CELL);
+    if(inb(x,y))place(x,y,turn);
+  });
+  document.getElementById('mode').addEventListener('click',function(){
+    mode=mode==='ai'?'pvp':'ai';this.textContent=mode==='ai'?'人机对战':'双人对弈';
+    this.classList.toggle('on',mode==='ai');init();
+  });
+  document.getElementById('undo').addEventListener('click',function(){
+    var steps=mode==='ai'&&turn===1?2:1;
+    while(steps-->0&&hist.length){var m=hist.pop();board[m.y][m.x]=0;winner=0;turn=m.p;last=hist.length?hist[hist.length-1]:null;}
+    draw();ui();
+  });
+  document.getElementById('reset').addEventListener('click',init);
+  init();
+})();
+</script>
+</body>
+</html>

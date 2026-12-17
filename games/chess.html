@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国际象棋 · chareche 游戏大世界</title>
+<style>
+:root{--bg:#06070a;--gold:#c9a96a;--muted:#8b919c;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(80vw 60vw at 50% -10%,rgba(201,169,106,.10),transparent 60%),var(--bg);color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 14px 40px}
+.back{align-self:flex-start;color:var(--muted);font-size:12px;letter-spacing:.18em;border-bottom:1px solid transparent;padding-bottom:4px;transition:.3s}
+.back:hover{color:var(--gold);border-color:var(--gold)}
+header{text-align:center;margin:20px 0 16px}
+header .tag{font-size:10px;letter-spacing:.5em;color:var(--gold)}
+header h1{font-size:clamp(32px,6vw,56px);font-weight:200;letter-spacing:.14em;margin:11px 0 7px;padding-left:.14em}
+header p{font-size:12px;color:#6f7681;letter-spacing:.2em}
+.stage{width:min(600px,100%);display:flex;flex-direction:column;gap:12px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:6px solid #1c2129;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:box-shadow .2s}
+.sq.light{background:#cfc9bd}.sq.dark{background:#5b626c}
+.sq .pc{font-size:clamp(24px,6.6vw,48px);line-height:1;z-index:2;pointer-events:none}
+.sq.wp .pc{color:#fbfbfb;text-shadow:0 2px 3px rgba(0,0,0,.55)}
+.sq.bp .pc{color:#15181d;text-shadow:0 1px 2px rgba(255,255,255,.35)}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--gold)}
+.sq.target::after{content:"";width:26%;height:26%;border-radius:50%;background:rgba(201,169,106,.62);position:absolute;z-index:3;box-shadow:0 0 0 3px rgba(201,169,106,.2)}
+.sq .lab{position:absolute;font-size:9px;color:rgba(0,0,0,.45);z-index:1}
+.sq.light .lab{color:rgba(0,0,0,.35)}.sq.dark .lab{color:rgba(255,255,255,.38)}
+.sq .lab.rank{top:4px;left:5px}.sq .lab.file{bottom:3px;right:5px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status{font-size:13px;letter-spacing:.14em;color:#c9cfd7;min-height:22px}
+.status b{color:var(--gold);font-weight:500}
+.btns{display:flex;gap:8px}
+button{font:inherit;font-size:11px;letter-spacing:.16em;color:#b9c0c9;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.16);padding:9px 14px;cursor:pointer;transition:.3s}
+button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
+.captured{font-size:11px;color:#767d88;letter-spacing:.1em;min-height:20px;line-height:1.8}
+.captured b{color:#b6bcc5;font-weight:400;font-size:15px}
+.tip{margin-top:18px;font-size:12px;color:#676e79;letter-spacing:.14em;text-align:center;line-height:2}
+</style>
+</head>
+<body>
+<a class="back" href="index.html">← 返回游戏大世界</a>
+<header><div class="tag">CHARECHE · GAME 03</div><h1>国际象棋</h1><p>CHESS · 白方先行 · 点击棋子再点击目标格</p></header>
+<div class="stage">
+  <div id="board" aria-label="国际象棋棋盘"></div>
+  <div class="bar"><div class="status" id="status"></div><div class="btns"><button id="undo">悔棋</button><button id="reset">重新开始</button></div></div>
+  <div class="captured" id="captured"></div>
+</div>
+<p class="tip">完整规则：将军 / 将死 / 逼和 / 王车易位 / 过路兵 / 兵升变</p>
+<script>
+(function(){
+  var boardEl=document.getElementById('board'),statusEl=document.getElementById('status'),capEl=document.getElementById('captured');
+  var SYM={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+  var board,turn,castling,ep,hist,sel,legalCache,over,captured,cells=[];
+  function other(s){return s==='w'?'b':'w';}
+  function isW(p){return p===p.toUpperCase();}
+  function inb(r,c){return r>=0&&r<8&&c>=0&&c<8;}
+  function clone(b){return b.map(function(row){return row.slice();});}
+  function init(){
+    board=[
+      ['r','n','b','q','k','b','n','r'],
+      ['p','p','p','p','p','p','p','p'],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      ['P','P','P','P','P','P','P','P'],
+      ['R','N','B','Q','K','B','N','R']
+    ];
+    turn='w';castling={wK:true,wQ:true,bK:true,bQ:true};ep=null;hist=[];sel=null;over=false;
+    captured={w:[],b:[]};
+    update();render();
+  }
+  function attackedB(b,r,c,by){
+    var w=by==='w',p,tr,tc,k,i;
+    var pr=r+(w?1:-1);
+    if(inb(pr,c-1)){p=b[pr][c-1];if(p&&isW(p)===w&&p.toLowerCase()==='p')return true;}
+    if(inb(pr,c+1)){p=b[pr][c+1];if(p&&isW(p)===w&&p.toLowerCase()==='p')return true;}
+    var nd=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+    for(i=0;i<nd.length;i++){tr=r+nd[i][0];tc=c+nd[i][1];if(inb(tr,tc)){p=b[tr][tc];if(p&&isW(p)===w&&p.toLowerCase()==='n')return true;}}
+    var kd=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+    for(i=0;i<kd.length;i++){tr=r+kd[i][0];tc=c+kd[i][1];if(inb(tr,tc)){p=b[tr][tc];if(p&&isW(p)===w&&p.toLowerCase()==='k')return true;}}
+    var groups=[[[1,1],[1,-1],[-1,1],[-1,-1]],[[1,0],[-1,0],[0,1],[0,-1]]],g,dirs;
+    for(g=0;g<2;g++){
+      dirs=groups[g];
+      for(i=0;i<dirs.length;i++){
+        for(k=1;k<8;k++){
+          tr=r+dirs[i][0]*k;tc=c+dirs[i][1]*k;
+          if(!inb(tr,tc))break;
+          p=b[tr][tc];if(!p)continue;
+          if(isW(p)===w){var low=p.toLowerCase();if(low==='q'||(g===0&&low==='b')||(g===1&&low==='r'))return true;}
+          break;
+        }
+      }
+    }
+    return false;
+  }
+  function kingPos(b,s){var k=s==='w'?'K':'k';for(var r=0;r<8;r++)for(var c=0;c<8;c++)if(b[r][c]===k)return [r,c];return null;}
+  function inCheckB(b,s){var k=kingPos(b,s);return k?attackedB(b,k[0],k[1],other(s)):false;}
+  function genPseudo(side){
+    var mv=[],w=side==='w',r,c,p,low,i,k,tr,tc;
+    function push(rr,cc,sp){
+      if(!inb(rr,cc))return;
+      var t=board[rr][cc];
+      if(t&&isW(t)===w)return;
+      mv.push({fr:r,fc:c,tr:rr,tc:cc,sp:sp||null});
+    }
+    for(r=0;r<8;r++)for(c=0;c<8;c++){
+      p=board[r][c];if(!p||isW(p)!==w)continue;low=p.toLowerCase();
+      if(low==='p'){
+        var d=w?-1:1,sr=w?6:1,lr=w?0:7;
+        if(inb(r+d,c)&&!board[r+d][c])push(r+d,c,r+d===lr?'promo':(r===sr?'double':null));
+        if(r===sr&&!board[r+d][c]&&inb(r+2*d,c)&&!board[r+2*d][c])push(r+2*d,c,'double');
+        [[d,-1],[d,1]].forEach(function(o){
+          var rr=r+o[0],cc=c+o[1];if(!inb(rr,cc))return;
+          var t=board[rr][cc];
+          if(t&&isW(t)!==w)push(rr,cc,rr===lr?'promo':null);
+          else if(ep&&ep.r===rr&&ep.c===cc)push(rr,cc,'ep');
+        });
+      }else if(low==='n'){
+        var nd=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+        for(i=0;i<nd.length;i++)push(r+nd[i][0],c+nd[i][1]);
+      }else if(low==='b'||low==='r'||low==='q'){
+        var ds=low==='b'?[[1,1],[1,-1],[-1,1],[-1,-1]]:(low==='r'?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]);
+        for(i=0;i<ds.length;i++){
+          for(k=1;k<8;k++){
+            tr=r+ds[i][0]*k;tc=c+ds[i][1]*k;
+            if(!inb(tr,tc))break;
+            var t=board[tr][tc];
+            if(!t){push(tr,tc);continue;}
+            if(isW(t)!==w)push(tr,tc);
+            break;
+          }
+        }
+      }else if(low==='k'){
+        var kd=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        for(i=0;i<kd.length;i++)push(r+kd[i][0],c+kd[i][1]);
+        var home=w?7:0;
+        if(r===home&&c===4&&!inCheckB(board,side)){
+          var rook=w?'R':'r';
+          if(castling[w?'wK':'bK']&&!board[home][5]&&!board[home][6]&&board[home][7]===rook&&!attackedB(board,home,5,other(side))&&!attackedB(board,home,6,other(side)))mv.push({fr:home,fc:4,tr:home,tc:6,sp:'castle'});
+          if(castling[w?'wQ':'bQ']&&!board[home][1]&&!board[home][2]&&!board[home][3]&&board[home][0]===rook&&!attackedB(board,home,3,other(side))&&!attackedB(board,home,2,other(side)))mv.push({fr:home,fc:4,tr:home,tc:2,sp:'castle'});
+        }
+      }
+    }
+    return mv;
+  }
+  function applyOn(b,m){
+    var p=b[m.fr][m.fc];
+    b[m.fr][m.fc]=null;
+    if(m.sp==='ep')b[m.fr][m.tc]=null;
+    b[m.tr][m.tc]=(m.sp==='promo')?(isW(p)?'Q':'q'):p;
+    if(m.sp==='castle'){
+      if(m.tc===6){b[m.fr][5]=b[m.fr][7];b[m.fr][7]=null;}
+      else{b[m.fr][3]=b[m.fr][0];b[m.fr][0]=null;}
+    }
+    return p;
+  }
+  function legal(side){
+    var res=[];
+    genPseudo(side).forEach(function(m){
+      var b=clone(board);applyOn(b,m);
+      if(!inCheckB(b,side))res.push(m);
+    });
+    return res;
+  }
+  function update(){
+    legalCache=legal(turn);over=false;
+    var chk=inCheckB(board,turn);
+    if(!legalCache.length){over=true;statusEl.innerHTML=chk?('将死 · <b>'+(turn==='w'?'黑方':'白方')+'获胜</b>'):'逼和 · 和棋';}
+    else if(chk)statusEl.innerHTML='<b>'+(turn==='w'?'白方':'黑方')+'</b> 被将军';
+    else statusEl.innerHTML='轮到 <b>'+(turn==='w'?'白方':'黑方')+'</b>';
+  }
+  function render(){
+    var i,m;
+    capEl.innerHTML='白方吃掉 <b>'+captured.w.map(function(p){return SYM[p];}).join('')+'</b>　黑方吃掉 <b>'+captured.b.map(function(p){return SYM[p];}).join('')+'</b>';
+    for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+      var d=cells[r*8+c],p=board[r][c];
+      var cls='sq '+(((r+c)%2)?'light':'dark');
+      if(sel&&sel.r===r&&sel.c===c)cls+=' sel';
+      if(p)cls+=' '+(isW(p)?'wp':'bp');
+      if(sel)for(i=0;i<legalCache.length;i++){m=legalCache[i];if(m.fr===sel.r&&m.fc===sel.c&&m.tr===r&&m.tc===c){cls+=' target';break;}}
+      d.className=cls;
+      d._pc.textContent=p?SYM[p]:'';
+    }
+  }
+  function doMove(m){
+    var moving=board[m.fr][m.fc];
+    var cap=board[m.tr][m.tc]||(m.sp==='ep'?board[m.fr][m.tc]:null);
+    hist.push({b:clone(board),ca:{wK:castling.wK,wQ:castling.wQ,bK:castling.bK,bQ:castling.bQ},ep:ep,turn:turn,captured:captured[turn].slice()});
+    if(cap)captured[turn].push(cap);
+    applyOn(board,m);
+    if(moving==='K'){castling.wK=false;castling.wQ=false;}
+    if(moving==='k'){castling.bK=false;castling.bQ=false;}
+    [[7,0,'wQ'],[7,7,'wK'],[0,0,'bQ'],[0,7,'bK']].forEach(function(s){
+      if(m.fr===s[0]&&m.fc===s[1])castling[s[2]]=false;
+      if(m.tr===s[0]&&m.tc===s[1])castling[s[2]]=false;
+    });
+    ep=m.sp==='double'?{r:(m.fr+m.tr)/2,c:m.fc}:null;
+    turn=other(turn);sel=null;
+    update();render();
+  }
+  function clickCell(r,c){
+    if(over)return;
+    if(sel){
+      for(var i=0;i<legalCache.length;i++){
+        var m=legalCache[i];
+        if(m.fr===sel.r&&m.fc===sel.c&&m.tr===r&&m.tc===c){doMove(m);return;}
+      }
+    }
+    var p=board[r][c];
+    sel=(p&&isW(p)===(turn==='w'))?{r:r,c:c}:null;
+    render();
+  }
+  function build(){
+    for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+      var d=document.createElement('div');d.className='sq';
+      var pc=document.createElement('span');pc.className='pc';d.appendChild(pc);
+      if(c===0){var rl=document.createElement('span');rl.className='lab rank';rl.textContent=(8-r);d.appendChild(rl);}
+      if(r===7){var fl=document.createElement('span');fl.className='lab file';fl.textContent='abcdefgh'[c];d.appendChild(fl);}
+      d._pc=pc;
+      (function(rr,cc){d.addEventListener('click',function(){clickCell(rr,cc);});})(r,c);
+      boardEl.appendChild(d);cells.push(d);
+    }
+  }
+  document.getElementById('undo').addEventListener('click',function(){
+    var h=hist.pop();if(!h)return;
+    board=h.b;castling=h.ca;ep=h.ep;turn=h.turn;captured[turn]=h.captured;sel=null;
+    update();render();
+  });
+  document.getElementById('reset').addEventListener('click',init);
+  build();init();
+})();
+</script>
+</body>
+</html>

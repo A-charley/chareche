@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中国象棋 · chareche 游戏大世界</title>
+<style>
+:root{--bg:#06070a;--gold:#c9a96a;--muted:#8b919c;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(80vw 60vw at 50% -10%,rgba(201,169,106,.10),transparent 60%),var(--bg);color:#f4f5f7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:26px 14px 40px}
+.back{align-self:flex-start;color:var(--muted);font-size:12px;letter-spacing:.18em;border-bottom:1px solid transparent;padding-bottom:4px;transition:.3s}
+.back:hover{color:var(--gold);border-color:var(--gold)}
+header{text-align:center;margin:18px 0 16px}
+header .tag{font-size:10px;letter-spacing:.5em;color:var(--gold)}
+header h1{font-size:clamp(32px,6vw,56px);font-weight:200;letter-spacing:.14em;margin:11px 0 7px;padding-left:.14em}
+header p{font-size:12px;color:#6f7681;letter-spacing:.2em}
+.stage{width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
+.boardbox{border:6px solid #1c2129;background:#131821;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:8px}
+#board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(5,1fr) 34px repeat(5,1fr);width:100%;aspect-ratio:9/10.7}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(201,169,106,.28);border-bottom:1px solid rgba(201,169,106,.28);cursor:pointer;user-select:none}
+.cell:nth-child(9n){border-right:none}
+.cell.sel{box-shadow:inset 0 0 0 3px var(--gold)}
+.cell.target::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:rgba(201,169,106,.7);box-shadow:0 0 10px rgba(201,169,106,.8)}
+.cell.target .p{z-index:2}
+.p{width:82%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,4.6vw,29px);font-family:"KaiTi","STKaiti","Microsoft YaHei",serif;font-weight:700;background:radial-gradient(circle at 35% 28%,#fbf3dd,#d9cba9);box-shadow:0 3px 7px rgba(0,0,0,.55),inset 0 -2px 3px rgba(0,0,0,.15);z-index:1;pointer-events:none;transition:transform .2s}
+.p:empty{visibility:hidden}
+.p.red{color:#b8322a}.p.blk{color:#1d2127}
+.cell.sel .p{transform:scale(1.1)}
+.river{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px;color:rgba(201,169,106,.55);font-size:clamp(11px,2.6vw,16px);letter-spacing:.55em;border-bottom:1px solid rgba(201,169,106,.28);user-select:none}
+.river::before,.river::after{content:"";height:1px;width:14%;background:linear-gradient(90deg,transparent,rgba(201,169,106,.35))}
+.river::after{background:linear-gradient(90deg,rgba(201,169,106,.35),transparent)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.status{font-size:13px;letter-spacing:.16em;color:#c9cfd7}.status b{color:var(--gold);font-weight:500}
+.btns{display:flex;gap:8px}
+button{font:inherit;font-size:11px;letter-spacing:.16em;color:#b9c0c9;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.16);padding:9px 14px;cursor:pointer;transition:.3s}
+button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
+.tip{margin-top:20px;font-size:12px;color:#676e79;letter-spacing:.14em;text-align:center;line-height:2}
+@media(max-width:520px){.river{gap:4px;letter-spacing:.25em}}
+</style>
+</head>
+<body>
+<a class="back" href="index.html">← 返回游戏大世界</a>
+<header><div class="tag">CHARECHE · GAME 04</div><h1>中国象棋</h1><p>CHINESE CHESS · 楚河汉界，红先黑后</p></header>
+<div class="stage">
+  <div class="boardbox"><div id="board" aria-label="中国象棋棋盘"></div></div>
+  <div class="bar"><div class="status" id="status">红方先行</div><div class="btns"><button id="undo">悔棋</button><button id="reset">重新开始</button></div></div>
+</div>
+<p class="tip">点击棋子再点击目标位置落子 · 蹩马腿、塞象眼、炮架吃子均按正宗规则</p>
+<script>
+(function(){
+  var boardEl=document.getElementById('board'),statusEl=document.getElementById('status');
+  var SYM={K:'帅',A:'仕',B:'相',N:'马',R:'车',C:'炮',P:'兵',k:'将',a:'士',b:'象',n:'马',r:'车',c:'炮',p:'卒'};
+  var board,hist,turn,sel,legalCache,over,cells=[];
+  function red(p){return p===p.toUpperCase();}
+  function cp(b){return b.map(function(row){return row.slice();});}
+  function init(){
+    board=[
+      ['r','n','b','a','k','a','b','n','r'],
+      [null,null,null,null,null,null,null,null,null],
+      [null,'c',null,null,null,null,null,'c',null],
+      ['p',null,'p',null,'p',null,'p',null,'p'],
+      [null,null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null,null],
+      ['P',null,'P',null,'P',null,'P',null,'P'],
+      [null,'C',null,null,null,null,null,'C',null],
+      [null,null,null,null,null,null,null,null,null],
+      ['R','N','B','A','K','A','B','N','R']
+    ];
+    hist=[];turn='r';sel=null;over=false;update();render();
+  }
+  function genPseudo(b,side){
+    var mv=[],isRed=side==='r',r,c,p,low,i,o,k,rr,cc;
+    function enemy(t){return t&&((t===t.toUpperCase())!==isRed);}
+    function add(rr,cc){
+      if(rr<0||rr>9||cc<0||cc>8)return;
+      var t=b[rr][cc];
+      if(t&&((t===t.toUpperCase())===isRed))return;
+      mv.push({r:r,c:c,tr:rr,tc:cc});
+    }
+    function palace(rr,cc){return cc>=3&&cc<=5&&(isRed?(rr>=7&&rr<=9):(rr>=0&&rr<=2));}
+    for(r=0;r<10;r++)for(c=0;c<9;c++){
+      p=b[r][c];if(!p||((p===p.toUpperCase())!==isRed))continue;low=p.toLowerCase();
+      if(low==='k'){
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(q){if(palace(r+q[0],c+q[1]))add(r+q[0],c+q[1]);});
+      }else if(low==='a'){
+        [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(q){if(palace(r+q[0],c+q[1]))add(r+q[0],c+q[1]);});
+      }else if(low==='b'){
+        [[2,2],[2,-2],[-2,2],[-2,-2]].forEach(function(q){
+          rr=r+q[0];cc=c+q[1];
+          if(rr<0||rr>9||cc<0||cc>8)return;
+          if(isRed?rr<5:rr>4)return;
+          if(b[r+q[0]/2][c+q[1]/2])return;
+          add(rr,cc);
+        });
+      }else if(low==='n'){
+        [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(q){
+          rr=r+q[0];cc=c+q[1];
+          if(rr<0||rr>9||cc<0||cc>8)return;
+          var lr=Math.abs(q[0])===2?r+(q[0]>0?1:-1):r;
+          var lc=Math.abs(q[1])===2?c+(q[1]>0?1:-1):c;
+          if(b[lr][lc])return;
+          add(rr,cc);
+        });
+      }else if(low==='r'){
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(q){
+          for(k=1;;k++){
+            rr=r+q[0]*k;cc=c+q[1]*k;
+            if(rr<0||rr>9||cc<0||cc>8)break;
+            var t=b[rr][cc];
+            if(!t){add(rr,cc);continue;}
+            if(enemy(t))add(rr,cc);
+            break;
+          }
+        });
+      }else if(low==='c'){
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(q){
+          var screen=false;
+          for(k=1;;k++){
+            rr=r+q[0]*k;cc=c+q[1]*k;
+            if(rr<0||rr>9||cc<0||cc>8)break;
+            var t=b[rr][cc];
+            if(!screen){if(!t)add(rr,cc);else screen=true;}
+            else{if(t){if(enemy(t))add(rr,cc);break;}}
+          }
+        });
+      }else if(low==='p'){
+        var d=isRed?-1:1;
+        add(r+d,c);
+        var crossed=isRed?r<=4:r>=5;
+        if(crossed){if(c>0)add(r,c-1);if(c<8)add(r,c+1);}
+      }
+    }
+    return mv;
+  }
+  function generalPos(b,side){
+    var k=side==='r'?'K':'k';
+    for(var r=0;r<10;r++)for(var c=0;c<9;c++)if(b[r][c]===k)return [r,c];
+    return null;
+  }
+  function facing(b){
+    var a=generalPos(b,'r'),d=generalPos(b,'b');
+    if(!a||!d||a[1]!==d[1])return false;
+    var lo=Math.min(a[0],d[0])+1,hi=Math.max(a[0],d[0]);
+    for(var i=lo;i<hi;i++)if(b[i][a[1]])return false;
+    return true;
+  }
+  function attacked(b,r,c,by){
+    var ms=genPseudo(b,by);
+    for(var i=0;i<ms.length;i++)if(ms[i].tr===r&&ms[i].tc===c)return true;
+    return false;
+  }
+  function inCheck(b,side){
+    var g=generalPos(b,side);
+    return g?attacked(b,g[0],g[1],side==='r'?'b':'r'):false;
+  }
+  function legal(side){
+    var res=[];
+    genPseudo(board,side).forEach(function(m){
+      var b=cp(board);
+      b[m.tr][m.tc]=b[m.r][m.c];b[m.r][m.c]=null;
+      if(!inCheck(b,side)&&!facing(b))res.push(m);
+    });
+    return res;
+  }
+  function update(){
+    legalCache=legal(turn);over=false;
+    var chk=inCheck(board,turn);
+    if(!legalCache.length){over=true;statusEl.innerHTML=chk?('<b>'+(turn==='r'?'黑方':'红方')+'</b> 胜 · 将死'):('<b>'+(turn==='r'?'黑方':'红方')+'</b> 胜 · 困毙');}
+    else if(chk)statusEl.innerHTML='<b>'+(turn==='r'?'红方':'黑方')+'</b> 被将军';
+    else statusEl.innerHTML='轮到 <b>'+(turn==='r'?'红方':'黑方')+'</b>';
+  }
+  function render(){
+    for(var r=0;r<10;r++)for(var c=0;c<9;c++){
+      var d=cells[r][c],p=board[r][c],cls='cell',i,m;
+      if(sel&&sel.r===r&&sel.c===c)cls+=' sel';
+      if(p)cls+=' '+(red(p)?'red':'blk');
+      if(sel)for(i=0;i<legalCache.length;i++){m=legalCache[i];if(m.r===sel.r&&m.c===sel.c&&m.tr===r&&m.tc===c){cls+=' target';break;}}
+      d.className=cls;
+      d._pc.textContent=p?SYM[p]:'';
+    }
+  }
+  function doMove(m){
+    hist.push({b:cp(board),turn:turn});
+    board[m.tr][m.tc]=board[m.r][m.c];board[m.r][m.c]=null;
+    turn=turn==='r'?'b':'r';sel=null;update();render();
+  }
+  function clickCell(r,c){
+    if(over)return;
+    if(sel){
+      for(var i=0;i<legalCache.length;i++){
+        var m=legalCache[i];
+        if(m.r===sel.r&&m.c===sel.c&&m.tr===r&&m.tc===c){doMove(m);return;}
+      }
+    }
+    var p=board[r][c];
+    sel=(p&&red(p)===(turn==='r'))?{r:r,c:c}:null;
+    render();
+  }
+  function build(){
+    for(var r=0;r<10;r++){
+      if(r===5){var rv=document.createElement('div');rv.className='river';rv.textContent='楚 河　　汉 界';boardEl.appendChild(rv);}
+      var row=[];
+      for(var c=0;c<9;c++){
+        var d=document.createElement('div');d.className='cell';
+        var pc=document.createElement('span');pc.className='p';d.appendChild(pc);
+        (function(rr,cc){d.addEventListener('click',function(){clickCell(rr,cc);});})(r,c);
+        d._pc=pc;boardEl.appendChild(d);row.push(d);
+      }
+      cells.push(row);
+    }
+  }
+  document.getElementById('undo').addEventListener('click',function(){
+    var h=hist.pop();if(!h)return;
+    board=h.b;turn=h.turn;sel=null;update();render();
+  });
+  document.getElementById('reset').addEventListener('click',init);
+  build();init();
+})();
+</script>
+</body>
+</html>
