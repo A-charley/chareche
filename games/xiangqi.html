@@ -14,21 +14,30 @@ header{text-align:center;margin:18px 0 16px}
 header .tag{font-size:10px;letter-spacing:.5em;color:var(--gold)}
 header h1{font-size:clamp(32px,6vw,56px);font-weight:200;letter-spacing:.14em;margin:11px 0 7px;padding-left:.14em}
 header p{font-size:12px;color:#6f7681;letter-spacing:.2em}
-.stage{width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
-.boardbox{border:6px solid #1c2129;background:#131821;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:8px}
-#board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(5,1fr) 34px repeat(5,1fr);width:100%;aspect-ratio:9/10.7}
-.cell{position:relative;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(201,169,106,.28);border-bottom:1px solid rgba(201,169,106,.28);cursor:pointer;user-select:none}
-.cell:nth-child(9n){border-right:none}
-.cell.sel{box-shadow:inset 0 0 0 3px var(--gold)}
-.cell.target::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:rgba(201,169,106,.7);box-shadow:0 0 10px rgba(201,169,106,.8)}
-.cell.target .p{z-index:2}
-.p{width:82%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,4.6vw,29px);font-family:"KaiTi","STKaiti","Microsoft YaHei",serif;font-weight:700;background:radial-gradient(circle at 35% 28%,#fbf3dd,#d9cba9);box-shadow:0 3px 7px rgba(0,0,0,.55),inset 0 -2px 3px rgba(0,0,0,.15);z-index:1;pointer-events:none;transition:transform .2s}
+.stage{width:min(600px,100%);display:flex;flex-direction:column;gap:12px}
+.boardbox{position:relative;border:9px solid #7a4c22;border-radius:3px;padding:9px;
+  background:
+    repeating-linear-gradient(92deg,rgba(120,70,20,.05) 0 2px,transparent 2px 8px),
+    repeating-linear-gradient(3deg,rgba(150,92,32,.055) 0 3px,transparent 3px 13px),
+    linear-gradient(158deg,#f0c983 0%,#dcaa5e 46%,#c98e3e 100%);
+  box-shadow:0 26px 70px rgba(0,0,0,.55),inset 0 0 0 2px rgba(90,52,18,.4),inset 0 0 34px rgba(120,70,20,.3)}
+#board{position:relative;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(5,1fr) 1fr repeat(5,1fr);width:100%;aspect-ratio:9/11}
+.board-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;z-index:1}
+.cell.sel::before{content:"";position:absolute;width:88%;height:88%;border:2px solid #197a3a;border-radius:3px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.cell.target::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:rgba(38,86,168,.6);box-shadow:0 0 0 3px rgba(255,255,255,.35);z-index:3}
+.p{position:relative;width:89%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(16px,4.6vw,30px);font-family:"KaiTi","STKaiti","Microsoft YaHei",serif;font-weight:700;
+  background:radial-gradient(circle at 34% 26%,#fff7e2 0%,#f2dcae 42%,#d8b679 78%,#b98a49 100%);
+  border:2px solid rgba(120,75,30,.55);
+  box-shadow:0 4px 6px rgba(70,40,10,.45),inset 0 -3px 5px rgba(120,75,30,.32),inset 0 2px 4px rgba(255,255,255,.8);
+  z-index:2;pointer-events:none;transition:transform .18s}
+.p::after{content:"";position:absolute;inset:11%;border:1px solid rgba(120,75,30,.5);border-radius:50%}
 .p:empty{visibility:hidden}
-.cell.red .p{color:#b8322a}.cell.blk .p{color:#1d2127}
-.cell.sel .p{transform:scale(1.1)}
-.river{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px;color:rgba(201,169,106,.55);font-size:clamp(11px,2.6vw,16px);letter-spacing:.55em;border-bottom:1px solid rgba(201,169,106,.28);user-select:none}
-.river::before,.river::after{content:"";height:1px;width:14%;background:linear-gradient(90deg,transparent,rgba(201,169,106,.35))}
-.river::after{background:linear-gradient(90deg,rgba(201,169,106,.35),transparent)}
+.cell.red .p{color:#b32d23}.cell.blk .p{color:#1c1c1c}
+.cell.sel .p{transform:scale(1.08)}
+.river{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14%;z-index:1;pointer-events:none;user-select:none;
+  color:#3a2412;font-family:"KaiTi","STKaiti",serif;font-weight:700;font-size:clamp(15px,3.4vw,24px);letter-spacing:.28em;text-shadow:0 1px 0 rgba(255,255,255,.3)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .status{font-size:13px;letter-spacing:.16em;color:#c9cfd7}.status b{color:var(--gold);font-weight:500}
 .btns{display:flex;gap:8px}
@@ -254,9 +263,36 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
     sel=(p&&red(p)===(turn==='r'))?{r:r,c:c}:null;
     render();
   }
+  function drawLines(){
+    var s='<svg class="board-lines" viewBox="0 0 900 1100" preserveAspectRatio="none" aria-hidden="true">';
+    s+='<g stroke="#5b3712" stroke-width="2.2" fill="none" stroke-linecap="square">';
+    for(var c=0;c<9;c++){
+      var x=50+c*100;
+      if(c===0||c===8)s+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="1050"/>';
+      else{s+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="450"/><line x1="'+x+'" y1="650" x2="'+x+'" y2="1050"/>';}
+    }
+    for(var r=0;r<10;r++){if(r===5)continue;var y=50+r*100;s+='<line x1="50" y1="'+y+'" x2="850" y2="'+y+'"/>';}
+    s+='<line x1="250" y1="50" x2="650" y2="450"/><line x1="650" y1="50" x2="250" y2="450"/>';
+    s+='<line x1="250" y1="750" x2="650" y2="1050"/><line x1="650" y1="750" x2="250" y2="1050"/>';
+    s+='</g>';
+    function mark(x,y){var d=23,l=10;
+      s+='<g stroke="#5b3712" stroke-width="2" fill="none">';
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(q){
+        var sx=q[0]<0?x-d:x+d, ex=q[0]<0?x-d+l:x-d-l;
+        var sy=q[1]<0?y-d:y+d, ey=q[1]<0?y-d+l:y-d-l;
+        s+='<line x1="'+sx+'" y1="'+sy+'" x2="'+ex+'" y2="'+sy+'"/><line x1="'+sx+'" y1="'+sy+'" x2="'+sx+'" y2="'+ey+'"/>';
+      });
+      s+='</g>';
+    }
+    [150,750].forEach(function(x){[250,750].forEach(function(y){mark(x,y);});});
+    [50,250,450,650,850].forEach(function(x){[350,650].forEach(function(y){mark(x,y);});});
+    s+='</svg>';
+    return s;
+  }
   function build(){
+    boardEl.insertAdjacentHTML('afterbegin',drawLines());
     for(var r=0;r<10;r++){
-      if(r===5){var rv=document.createElement('div');rv.className='river';rv.textContent='楚 河　　汉 界';boardEl.appendChild(rv);}
+      if(r===5){var rv=document.createElement('div');rv.className='river';rv.innerHTML='<span>楚 河</span><span>汉 界</span>';boardEl.appendChild(rv);}
       var row=[];
       for(var c=0;c<9;c++){
         var d=document.createElement('div');d.className='cell';
