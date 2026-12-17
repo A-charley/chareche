@@ -271,9 +271,11 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
       if(c===0||c===8)s+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="1050"/>';
       else{s+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="450"/><line x1="'+x+'" y1="650" x2="'+x+'" y2="1050"/>';}
     }
-    for(var r=0;r<10;r++){if(r===5)continue;var y=50+r*100;s+='<line x1="50" y1="'+y+'" x2="850" y2="'+y+'"/>';}
-    s+='<line x1="250" y1="50" x2="650" y2="450"/><line x1="650" y1="50" x2="250" y2="450"/>';
-    s+='<line x1="250" y1="750" x2="650" y2="1050"/><line x1="650" y1="750" x2="250" y2="1050"/>';
+    [50,150,250,350,450,650,750,850,950,1050].forEach(function(y){
+      s+='<line x1="50" y1="'+y+'" x2="850" y2="'+y+'"/>';
+    });
+    s+='<line x1="350" y1="50" x2="550" y2="250"/><line x1="550" y1="50" x2="350" y2="250"/>';
+    s+='<line x1="350" y1="850" x2="550" y2="1050"/><line x1="550" y1="850" x2="350" y2="1050"/>';
     s+='</g>';
     function mark(x,y){var d=23,l=10;
       s+='<g stroke="#5b3712" stroke-width="2" fill="none">';
@@ -284,8 +286,8 @@ button:hover{color:#0a0c0f;background:var(--gold);border-color:var(--gold)}
       });
       s+='</g>';
     }
-    [150,750].forEach(function(x){[250,750].forEach(function(y){mark(x,y);});});
-    [50,250,450,650,850].forEach(function(x){[350,650].forEach(function(y){mark(x,y);});});
+    [150,750].forEach(function(x){[250,850].forEach(function(y){mark(x,y);});});
+    [50,250,450,650,850].forEach(function(x){[350,750].forEach(function(y){mark(x,y);});});
     s+='</svg>';
     return s;
   }
